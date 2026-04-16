@@ -115,6 +115,7 @@
             selectableRangeColumns: true,
             selectableRangeRows: true,
             selectableRangeClearCells: true,
+            //selectableRows: true,
 
             // Редактирование по двойному клику
             editTriggerEvent: "dblclick",
@@ -152,6 +153,7 @@
                 },
                 
                 {title: "Email", field: "email", width: 200, 
+                    headerFilter: "input",
                     editor: "input"
                 },
                 
@@ -254,11 +256,30 @@
         });
 
         // Удалить выбранные строки
+// Удалить выбранные строки
         document.getElementById('btn-delete').addEventListener('click', function() {
+            
+            // Способ 1: Если используем selectableRows
             var selectedRows = table.getSelectedRows();
             
+            // Способ 2: Если используем только selectableRange — получаем из диапазона
             if (selectedRows.length === 0) {
-                alert("Сначала выберите строки для удаления (кликните на номер строки слева)");
+                var ranges = table.getRanges();
+                if (ranges.length > 0) {
+                    // Собираем все строки из всех диапазонов
+                    var rowsSet = new Set();
+                    ranges.forEach(function(range) {
+                        var rows = range.getRows();
+                        rows.forEach(function(row) {
+                            rowsSet.add(row);
+                        });
+                    });
+                    selectedRows = Array.from(rowsSet);
+                }
+            }
+            
+            if (selectedRows.length === 0) {
+                alert("Сначала выделите строки для удаления");
                 return;
             }
 
