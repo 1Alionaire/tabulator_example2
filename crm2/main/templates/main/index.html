@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Клиенты — CRM</title>
+    <meta charset="UTF-8">
+    <link href="https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            padding: 20px; 
+            margin: 0;
+            background: #f5f5f5;
+        }
+        h1 { margin: 0 0 20px 0; color: #333; }
+        #clients-table { 
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .toolbar { 
+            margin-bottom: 15px; 
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toolbar button { 
+            padding: 10px 20px; 
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .btn-primary { background: #4CAF50; color: white; }
+        .btn-primary:hover { background: #45a049; }
+        .btn-danger { background: #f44336; color: white; }
+        .btn-danger:hover { background: #d32f2f; }
+        .btn-secondary { background: #2196F3; color: white; }
+        .btn-secondary:hover { background: #1976D2; }
+        .status { 
+            padding: 8px 16px; 
+            border-radius: 6px;
+            font-size: 14px;
+            margin-left: auto;
+        }
+        .status.saving { background: #fff3cd; color: #856404; }
+        .status.saved { background: #d4edda; color: #155724; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        
+        /* Стили для header range selection */
+        .range-header-col { background: #f0f0f0; }
+        
+        /* Подсказка */
+        .help {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #666;
+        }
+        .help kbd {
+            background: #eee;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>👥 Клиенты</h1>
+    
+    <div class="toolbar">
+        <button id="btn-add" class="btn-primary">➕ Добавить</button>
+        <button id="btn-delete" class="btn-danger">🗑️ Удалить выбранные</button>
+        <button id="btn-refresh" class="btn-secondary">🔄 Обновить</button>
+        <span id="status" class="status"></span>
+    </div>
+    
+    <div id="clients-table"></div>
+    
+    <div class="help">
+        <strong>Горячие клавиши:</strong>
+        <kbd>Ctrl+C</kbd> копировать · 
+        <kbd>Ctrl+V</kbd> вставить · 
+        <kbd>Двойной клик</kbd> редактировать · 
+        <kbd>Shift+клик</kbd> выделить диапазон
+    </div>
+
+    <script>
+        var table;
+
+        function showStatus(text, type) {
+            var el = document.getElementById('status');
+            el.textContent = text;
+            el.className = 'status ' + (type || '');
+            if (type === 'saved') {
+                setTimeout(function() { el.textContent = ''; el.className = 'status'; }, 2000);
+            }
+        }
+
+        // Инициализация таблицы
+        table = new Tabulator("#clients-table", {
+            height: "500px",
+            layout: "fitColumns",
+            
+            // Загрузка данных с сервера
+            ajaxURL: "/api/clients/",
+
+            // Range selection (как в Excel)
+            selectableRange: 1,
+            selectableRangeColumns: true,
+            selectableRangeRows: true,
+            selectableRangeClearCells: true,
+
+            // Редактирование по двойному клику
+            editTriggerEvent: "dblclick",
+
+            // Clipboard — копирование и вставка
+            clipboard: true,
+            clipboardCopyStyled: false,
+            clipboardCopyConfig: {
+                rowHeaders: false,
+                columnHeaders: false,
+            },
+            clipboardCopyRowRange: "range",
+            clipboardPasteParser: "range",
+            clipboardPasteAction: "range",
+
+            // Row header с номерами строк
+            rowHeader: {
+                resizable: false, 
+                frozen: true, 
+                width: 40, 
+                hozAlign: "center", 
+                formatter: "rownum", 
+                cssClass: "range-header-col",
+                editor: false
+            },
+
+            // Колонки
+            columns: [
+                {title: "ID", field: "id", width: 60, hozAlign: "center", headerSort: true},
+                
+                {title: "Имя", field: "name", width: 150, 
+                    editor: "input",
+                    headerFilter: "input",
+                    headerFilterPlaceholder: "Поиск..."
+                },
+                
+                {title: "Email", field: "email", width: 200, 
+                    editor: "input"
+                },
+                
+                {title: "Телефон", field: "phone", width: 140, 
+                    editor: "input"
+                },
+                
+                {title: "Компания", field: "company", width: 150, 
+                    editor: "input",
+                    headerFilter: "input",
+                    headerFilterPlaceholder: "Поиск..."
+                },
+                
+                {title: "Статус", field: "status", width: 120, 
+                    editor: "list",
+                    editorParams: {
+                        values: ["Новый", "В работе", "Закрыт", "Отменён"]
+                    },
+                    headerFilter: "list",
+                    headerFilterParams: {
+                        values: {"": "Все", "Новый": "Новый", "В работе": "В работе", "Закрыт": "Закрыт", "Отменён": "Отменён"}
+                    }
+                },
+                
+                {title: "Активен", field: "is_active", width: 100, 
+                    hozAlign: "center",
+                    editor: "tickCross",
+                    formatter: "tickCross"
+                },
+                
+                {title: "Рейтинг", field: "rating", width: 120, 
+                    hozAlign: "center",
+                    editor: "star",
+                    formatter: "star",
+                    formatterParams: {stars: 5}
+                },
+            ],
+        });
+
+        // Автосохранение при редактировании ячейки
+        table.on("cellEdited", function(cell) {
+            var row = cell.getRow();
+            var data = row.getData();
+            var id = data.id;
+
+            if (!id) return;  // Новая строка без ID
+
+            showStatus("Сохранение...", "saving");
+
+            fetch('/api/clients/' + id + '/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'ok') {
+                    showStatus("✓ Сохранено", "saved");
+                } else {
+                    showStatus("Ошибка: " + result.error, "error");
+                }
+            })
+            .catch(err => {
+                showStatus("Ошибка сети", "error");
+            });
+        });
+
+        // Добавить новую строку
+        document.getElementById('btn-add').addEventListener('click', function() {
+            fetch('/api/clients/add/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    name: "Новый клиент",
+                    email: "",
+                    phone: "",
+                    company: "",
+                    status: "Новый",
+                    is_active: true,
+                    rating: 0
+                })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'ok') {
+                    // Добавляем строку в таблицу
+                    table.addRow({
+                        id: result.id,
+                        name: "Новый клиент",
+                        email: "",
+                        phone: "",
+                        company: "",
+                        status: "Новый",
+                        is_active: true,
+                        rating: 0
+                    }, true);  // true = добавить в начало
+                    showStatus("✓ Добавлено", "saved");
+                }
+            });
+        });
+
+        // Удалить выбранные строки
+        document.getElementById('btn-delete').addEventListener('click', function() {
+            var selectedRows = table.getSelectedRows();
+            
+            if (selectedRows.length === 0) {
+                alert("Сначала выберите строки для удаления (кликните на номер строки слева)");
+                return;
+            }
+
+            if (!confirm("Удалить " + selectedRows.length + " записей?")) {
+                return;
+            }
+
+            selectedRows.forEach(function(row) {
+                var id = row.getData().id;
+                if (id) {
+                    fetch('/api/clients/' + id + '/delete/', {method: 'DELETE'})
+                    .then(() => row.delete());
+                }
+            });
+
+            showStatus("✓ Удалено", "saved");
+        });
+
+        // Обновить данные
+        document.getElementById('btn-refresh').addEventListener('click', function() {
+            table.setData("/api/clients/");
+            showStatus("✓ Обновлено", "saved");
+        });
+
+        // Ctrl+S 
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                showStatus("Данные сохраняются автоматически", "saved");
+            }
+        });
+    </script>
+</body>
+</html>
